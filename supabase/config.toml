@@ -1,0 +1,8 @@
+project_id = "meta-backend"
+
+[functions.meta-catalogs]
+verify_jwt = true
+[functions.meta-catalog-products]
+verify_jwt = true
+[functions.meta-catalog-webhook]
+verify_jwt = false
