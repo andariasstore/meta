@@ -6,3 +6,7 @@ verify_jwt = true
 verify_jwt = true
 [functions.meta-catalog-webhook]
 verify_jwt = false
+[functions.meta-whatsapp-messages]
+verify_jwt = true
+[functions.meta-whatsapp-webhook]
+verify_jwt = false
