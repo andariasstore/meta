@@ -10,3 +10,7 @@ verify_jwt = false
 verify_jwt = true
 [functions.meta-whatsapp-webhook]
 verify_jwt = false
+[functions.meta-instagram]
+verify_jwt = true
+[functions.meta-instagram-webhook]
+verify_jwt = false
