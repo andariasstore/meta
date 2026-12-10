@@ -1,6 +1,6 @@
 # Implementation Progress
 
-Last updated: 2026-12-09 (execution 3)
+Last updated: 2026-12-10 (execution 3)
 
 ## Repository
 - Target: `andariasstore/meta`
@@ -13,20 +13,31 @@ Last updated: 2026-12-09 (execution 3)
 |---|---|---|---|
 | 1 | Meta Commerce API | Blocked | Official Commerce Account order CRUD contract not sufficiently established; no guessed routes added. |
 | 2 | Meta Catalog API | Core code committed | Catalog listing/creation, product creation, webhook verification and event persistence. |
-| 3 | Instagram API | Initial core code committed | Instagram Login API account/media reads and signed webhook receiver with event persistence. |
+| 3 | Instagram API | Initial core code committed | Instagram Login account/media reads and signed webhook receiver with event persistence. |
 | 4 | WhatsApp Business API | Core code committed | Cloud API message send endpoint and signed webhook receiver with event persistence. |
-| 5 | Meta Conversions API | Not started | |
+| 5 | Meta Conversions API | Core event sender committed | Sends website/app/server event batches to the Pixel/Dataset Events endpoint; no local event table is required for this direct-send core integration. |
+
+## Meta Conversions API
+
+- `POST /functions/v1/meta-conversions-events` sends a Conversions API batch to `POST /{PIXEL_ID}/events` on the versioned Graph API host.
+- Request body accepts `pixel_id`, non-empty `data` array of Meta server event objects, and optional `test_event_code`.
+- The function uses the manually managed `META_ACCESS_TOKEN` secret and forwards Meta's HTTP status and JSON response.
+- JWT verification is enabled; callers must authenticate through Supabase.
+- Event parameter requirements depend on the declared `action_source`. For website events Meta documents `client_user_agent`, `action_source`, and `event_source_url`; non-web events require `action_source`. The function passes event objects through without fabricating fields.
+- No database table or migration is introduced for this direct-send endpoint.
+- Official references:
+  - https://developers.facebook.com/docs/marketing-api/conversions-api/
+  - https://developers.facebook.com/docs/marketing-api/conversions-api/parameters/v25.0/
+  - https://supabase.com/docs/guides/functions/secrets
 
 ## Instagram API
 
-- `GET /functions/v1/meta-instagram?ig_user_id={ig_user_id}` reads account fields `id,username,account_type,media_count` using the Instagram API host `graph.instagram.com`.
-- `GET /functions/v1/meta-instagram?ig_user_id={ig_user_id}&resource=media` reads the account media edge with documented media fields.
-- `GET /functions/v1/meta-instagram-webhook` handles Meta webhook subscription challenge verification.
+- `GET /functions/v1/meta-instagram?ig_user_id={ig_user_id}` reads account fields `id,username,account_type,media_count` using `graph.instagram.com`.
+- `GET /functions/v1/meta-instagram?ig_user_id={ig_user_id}&resource=media` reads the account media edge.
+- `GET /functions/v1/meta-instagram-webhook` handles subscription challenge verification.
 - `POST /functions/v1/meta-instagram-webhook` verifies `X-Hub-Signature-256` against the raw body and persists the original notification payload.
 - Migration: `20261209100000_meta_instagram.sql`; table: `meta_instagram_webhook_events`.
-- JWT verification is enabled for Instagram API reads and disabled for the externally invoked webhook callback.
-- Required secret: `META_INSTAGRAM_ACCESS_TOKEN` (manually maintained Instagram Login access token). Existing `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` are also required for webhook verification/persistence.
-- Instagram webhook fields must be configured in the Meta App Dashboard; only fields enabled and permitted for the app/account will produce notifications.
+- Required secret: `META_INSTAGRAM_ACCESS_TOKEN`. Existing `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN`, and Supabase server credentials are also used for webhook verification/persistence.
 
 ## Meta Catalog API
 
@@ -46,27 +57,14 @@ Last updated: 2026-12-09 (execution 3)
 
 ## Shared secrets and configuration
 
-- `META_ACCESS_TOKEN`: manually maintained token for Graph API modules using shared helper.
+- `META_ACCESS_TOKEN`: manually maintained Graph API token for Catalog, WhatsApp, and Conversions API.
 - `META_INSTAGRAM_ACCESS_TOKEN`: manually maintained Instagram Login token.
 - `META_APP_SECRET`: webhook signature verification.
 - `META_WEBHOOK_VERIFY_TOKEN`: operator-defined subscription verification token.
-- `META_GRAPH_VERSION`: Graph API version override; default in shared helper is `v27.0`.
+- `META_GRAPH_VERSION`: Graph API version override; shared helper default is `v27.0`.
 - `META_WHATSAPP_PHONE_NUMBER_ID`: WhatsApp Cloud API sender phone-number ID.
-- `SUPABASE_SERVICE_ROLE_KEY`: server-only webhook persistence.
-- Secrets are read from function environment; none are committed to source.
-- Supabase secrets guidance: https://supabase.com/docs/guides/functions/secrets
-
-## Official references reviewed
-
-- Instagram API with Instagram Login changelog and permissions: https://developers.facebook.com/docs/instagram/platform/instagram-api/changelog/
-- Instagram Webhooks: https://developers.facebook.com/docs/graph-api/webhooks/getting-started/webhooks-for-instagram/
-- Meta Graph API and Instagram Platform overview: https://developers.facebook.com/docs
-- Product Catalog: https://developers.facebook.com/docs/marketing-api/reference/product-catalog/
-- Product Item: https://developers.facebook.com/docs/marketing-api/reference/product-item/
-- Business owned catalogs: https://developers.facebook.com/docs/graph-api/reference/business/owned_product_catalogs/
-- Catalog webhooks: https://developers.facebook.com/docs/graph-api/webhooks/reference/catalog/
-- WhatsApp Business Platform: https://developers.facebook.com/documentation/business-messaging/whatsapp/overview
-- Meta-maintained WhatsApp Cloud API collection: https://www.postman.com/meta/whatsapp-business-platform/
+- Supabase server credentials are supplied by the Edge Functions environment; no credential values are committed.
+- Secrets guidance: https://supabase.com/docs/guides/functions/secrets
 
 ## Commerce blocker
 
@@ -75,10 +73,9 @@ Last updated: 2026-12-09 (execution 3)
 
 ## Work performed this execution
 
-- Re-read repository progress and representative source files on `main`.
-- Reviewed official Instagram Login API changelog and Instagram webhook documentation.
-- Added Instagram account/media read endpoint using `graph.instagram.com` and a manually configured Instagram token.
-- Added Instagram webhook challenge verification, raw-body signature verification, event persistence migration, and function JWT configuration.
-- Updated this progress record for continuity.
-- No tests, audits, builds, or additional validation were run.
-- No Supabase deployment, secret configuration, or Meta Dashboard subscription was performed.
+- Resumed from the committed repository progress on `main`.
+- Reviewed official Meta Conversions API parameter documentation and Supabase Edge Function secrets guidance.
+- Added the authenticated `meta-conversions-events` Edge Function, forwarding event batches to the official Pixel/Dataset `/{pixel_id}/events` endpoint.
+- Enabled JWT verification for the new function.
+- No tests, audits, builds, or additional validation were run, as explicitly prohibited.
+- No Supabase deployment, secret configuration, or Meta Dashboard setup was performed.
